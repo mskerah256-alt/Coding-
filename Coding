@@ -1,0 +1,19 @@
+from flask import Flask
+import MetaTrader5 as mt5
+
+app = Flask(__name__)
+
+@app.route("/")
+def home():
+    a = mt5.account_info() if mt5.initialize() else None
+    if a is None:
+        return "Open MetaTrader 5 and log in."
+    return f"""<meta http-equiv="refresh" content="5">
+    <meta name="viewport" content="width=device-width">
+    <body style="background:#0f172a;color:white;font-family:sans-serif">
+    <h1>My Dashboard</h1>
+    <h2>Balance: {a.balance} {a.currency}</h2>
+    <h2>Equity: {a.equity}</h2>
+    <h2>Open profit: {a.profit}</h2>"""
+
+app.run(host="127.0.0.1", port=5000)
