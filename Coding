@@ -1,9 +1,18 @@
 import json
+import ssl
 import urllib.request
-from flask import Flask
+import certifi
+from flask import Flask, request
 import MetaTrader5 as mt5
 
 app = Flask(__name__)
+
+@app.before_request
+def lock():
+    pw = open("pw.txt", encoding="utf-8-sig").read().strip()
+    auth = request.authorization
+    if not pw or auth is None or auth.password != pw:
+        return "Login needed", 401, {"WWW-Authenticate": "Basic"}
 
 def account():
     return mt5.account_info() if mt5.initialize() else None
@@ -14,6 +23,7 @@ def home():
     if a is None:
         return "Open MetaTrader 5 and log in."
     return f"""<meta http-equiv="refresh" content="10">
+    <meta name="viewport" content="width=device-width">
     <h1>My Dashboard</h1>
     <h2>Balance: {a.balance} {a.currency}</h2>
     <h2>Equity: {a.equity}</h2>
@@ -30,11 +40,12 @@ def ai():
         q = (f"Demo trading account: balance {a.balance}, equity {a.equity}, "
              f"open profit {a.profit}. Comment on risk in 3 short sentences.")
         data = json.dumps({"contents": [{"parts": [{"text": q}]}]}).encode()
-        req = urllib.request.Request(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
-            data=data,
-            headers={"Content-Type": "application/json", "x-goog-api-key": key})
-        with urllib.request.urlopen(req, timeout=60) as res:
+        url = ("https://generativelanguage.googleapis.com/v1beta/models/"
+               "gemini-3.5-flash-lite:generateContent")
+        req = urllib.request.Request(url, data=data, headers={
+            "Content-Type": "application/json", "x-goog-api-key": key})
+        ctx = ssl.create_default_context(cafile=certifi.where())
+        with urllib.request.urlopen(req, timeout=60, context=ctx) as res:
             out = json.load(res)
         return out["candidates"][0]["content"]["parts"][0]["text"]
     except Exception as e:
